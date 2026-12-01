@@ -29,18 +29,22 @@ Write-Host "Restore Job CSV is: $restoreJobCsv" | Tee-Object -FilePath $globalLo
 $files = Get-ChildItem -Path $fullXmlFilePath -Filter *.xml -File -Recurse
 Write-Host "XML File Path: $fullXmlFilePath" | Tee-Object -FilePath $globalLogFile -Append
 
+# Get backup start and end times from XML
 foreach ($file in $files) {
 
     # Load the XML file
     [xml] $xml = Get-Content -Path $file.fullname
 
     # Extract dates and times
-    [datetime] $backupStart = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
-    $backupStartDate = $backupStart.ToString("MM-dd-yy")
-    $backupStartTime = $backupStart.ToString("HH:mm:ss")
+    $backupStart = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
+    $backupStartDate = ([datetime] $backupStart).ToString("MM-dd-yy")
+    $backupStartTime = ([datetime] $backupStart).ToString("HH:mm:ss")
     $backupEnd = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.toTimeValue
-    $backupEndDate = $backupEnd.ToString("MM-dd-yy")
-    $backupEndTime = $backupEnd.ToString("HH:mm:ss")
+    $backupEndDate = ([datetime] $backupEnd).ToString("MM-dd-yy")
+    $backupEndTime = ([datetime] $backupEnd).ToString("HH:mm:ss")
+
+    # Get the restore Destination Path
+    $restorePath = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.destination.destPath
 }
 
 # Set Commvault Path
@@ -119,6 +123,8 @@ catch {
     write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
 }
 
+# Copy all xml and log files to Restore Target location
+Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $restorePath -ChildPath $backupStartDate.ToString().Replace("/","-")) -Force
 
 # Throw any errors
 If ($errors) {
