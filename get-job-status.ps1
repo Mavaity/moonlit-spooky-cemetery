@@ -25,6 +25,24 @@ $null | Set-Content -Path $restoreJobStatusCsv -Encoding UTF8
 $restoreJobCsv = Join-Path -Path $fullXmlFilePath -ChildPath "restore-jobs.csv"
 Write-Host "Restore Job CSV is: $restoreJobCsv" | Tee-Object -FilePath $globalLogFile -Append
 
+# Get XML Files in $fullXmlFilePath
+$files = Get-ChildItem -Path $fullXmlFilePath -Filter *.xml -File -Recurse
+Write-Host "XML File Path: $fullXmlFilePath" | Tee-Object -FilePath $globalLogFile -Append
+
+foreach ($file in $files) {
+
+    # Load the XML file
+    [xml] $xml = Get-Content -Path $file.fullname
+
+    # Extract dates and times
+    [datetime] $backupStart = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
+    $backupStartDate = $backupStart.ToString("MM-dd-yy")
+    $backupStartTime = $backupStart.ToString("HH:mm:ss")
+    $backupEnd = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.toTimeValue
+    $backupEndDate = $backupEnd.ToString("MM-dd-yy")
+    $backupEndTime = $backupEnd.ToString("HH:mm:ss")
+}
+
 # Set Commvault Path
 if (!$env:GALAXY_BASE) {
     $env:GALAXY_BASE = "C:\Program Files\Commvault\ContentStore\Base"
@@ -42,17 +60,33 @@ catch {
     write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
 }
 
+# Export Job Info
+Write-Host "Getting job information for all jobs for date range starting $cvDate"
+$jobHistoryFile = Join-Path -Path $fullXmlFilePath -ChildPath "jobhistory.xml"
+qoperation execscript -sn QS_DataProtectionJobSummary -si "2020/05/01 06:00:00" -si "2020/06/01 06:00:00" -format xml -file $jobHistoryFile
+
+# Load Job Info
+[xml] $jobHistory = Get-Content $jobHistoryFile
+Write-Host "Loaded job information for $($jobHistory.ExecScriptOutput.FieldValue.Count) jobs"
+
+# Import restore jobs
 $restoreJobs = Import-Csv -Path $restoreJobCsv
 
+# Get status of restore jobs
 $restoreJobStatus = foreach ($job in $restoreJobs) {
 
-    Write-Host "Getting job status of job $jobId for $backupsetName on $clientName for date range starting $cvDate" | Tee-Object -FilePath $globalLogFile -Append
+    Write-Host "Getting job status of job $jobId for $backupsetName on $clientName for date range starting $cvDate" | Tee-Object -FilePath $globalLogFile
     [xml] $jobStatus = try {
         qlist job -j $job.jobId -co iosprdc -format xml | Tee-Object -FilePath $globalLogFile -Append
         
         if ($lastexitcode -ne 0) {
             $errors = $errors -join "`n"
         } else {
+            # Get sum of Protected Objects from backup period, might not be correct math
+            $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$ _.Start_Date -ge $backupStartDate -and $ _.Start_Time -ge $backupStartTime -and $ _.End_Date -le $backupEndDate -and $ _.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
+            # get restored item count
+            $jrc = (Get-ItemProperty "HKLM:\SOFTWARE\CommVault Systems\Galaxy\Instance001\Base").dJOBRESULTSDIR; (Get-Content "$JR\CV_JobResults\2\0\$jobID\restore.out" | Measure-Object -Line).Lines
+
             $row = [PSCustomObject]@{
                 cvDate = $cvDate
                 clientName = $clientName
@@ -61,6 +95,8 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
                 status = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.jobStatus
                 completePercentage = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.completePercentage
                 failureReason = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.failureReasons.eventMsg
+                backupProtctedCount = $jhc
+                restoredFileCount = $jrc
                 rubrikBackup = $null
             }
 
