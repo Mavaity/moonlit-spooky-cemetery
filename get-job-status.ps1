@@ -89,7 +89,7 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
             # Get sum of Protected Objects from backup period, might not be correct math
             $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$ _.Start_Date -ge $backupStartDate -and $ _.Start_Time -ge $backupStartTime -and $ _.End_Date -le $backupEndDate -and $ _.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
             # get restored item count
-            $jrc = (Get-ItemProperty "HKLM:\SOFTWARE\CommVault Systems\Galaxy\Instance001\Base").dJOBRESULTSDIR; (Get-Content "$JR\CV_JobResults\2\0\$jobID\restore.out" | Measure-Object -Line).Lines
+            $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
 
             $row = [PSCustomObject]@{
                 cvDate = $cvDate
