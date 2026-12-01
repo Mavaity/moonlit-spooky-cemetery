@@ -36,10 +36,12 @@ foreach ($file in $files) {
     [xml] $xml = Get-Content -Path $file.fullname
 
     # Extract dates and times
-    $backupStart = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
+    [string] $backupStartString = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
+    $backupStart = [datetime]::ParseExact($backupStartString, $cvDateformat, $null)
     $backupStartDate = ([datetime] $backupStart).ToString("MM-dd-yy")
     $backupStartTime = ([datetime] $backupStart).ToString("HH:mm:ss")
-    $backupEnd = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.toTimeValue
+    $backupEndString = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.toTimeValue
+    $backupEnd = [datetime]::ParseExact($backupEndString, $cvDateformat, $null)
     $backupEndDate = ([datetime] $backupEnd).ToString("MM-dd-yy")
     $backupEndTime = ([datetime] $backupEnd).ToString("HH:mm:ss")
 
@@ -87,7 +89,7 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
             $errors = $errors -join "`n"
         } else {
             # Get sum of Protected Objects from backup period, might not be correct math
-            $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$ _.Start_Date -ge $backupStartDate -and $ _.Start_Time -ge $backupStartTime -and $ _.End_Date -le $backupEndDate -and $ _.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
+            $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$_.Start_Date -ge $backupStartDate -and $_.Start_Time -ge $backupStartTime -and $_.End_Date -le $backupEndDate -and $_.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
             # get restored item count
             $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
 
