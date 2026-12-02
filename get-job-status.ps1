@@ -83,13 +83,13 @@ catch {
 }
 
 # Export Job Info
-Write-Host "Getting job information for all jobs for date range starting $cvDate"
-$jobHistoryFile = Join-Path -Path $fullXmlFilePath -ChildPath "jobhistory.xml"
-qoperation execscript -sn QS_DataProtectionJobSummary -si "2020/05/01 06:00:00" -si "2020/06/01 06:00:00" -format xml -file $jobHistoryFile
+# Write-Host "Getting job information for all jobs for date range starting $leafXmlFilePath"
+# $jobHistoryFile = Join-Path -Path $fullXmlFilePath -ChildPath "jobhistory.xml"
+# qoperation execscript -sn QS_DataProtectionJobSummary -si "2020/05/01 06:00:00" -si "2020/06/01 06:00:00" -format xml -file $jobHistoryFile
 
-# Load Job Info
-[xml] $jobHistory = Get-Content $jobHistoryFile
-Write-Host "Loaded job information for $($jobHistory.ExecScriptOutput.FieldValue.Count) jobs"
+# # Load Job Info
+# [xml] $jobHistory = Get-Content $jobHistoryFile
+# Write-Host "Loaded job information for $($jobHistory.ExecScriptOutput.FieldValue.Count) jobs"
 
 # Import restore jobs
 $restoreJobs = Import-Csv -Path $restoreJobCsv
@@ -97,7 +97,7 @@ $restoreJobs = Import-Csv -Path $restoreJobCsv
 # Get status of restore jobs
 $restoreJobStatus = foreach ($job in $restoreJobs) {
 
-    Write-Host "Getting job status of job $jobId for $backupsetName on $clientName for date range starting $cvDate" | Tee-Object -FilePath $globalLogFile
+    Write-Host "Getting job status of job $($job.jobId)" | Tee-Object -FilePath $globalLogFile
     [xml] $jobStatus = try {
         qlist job -j $job.jobId -co iosprdc -format xml | Tee-Object -FilePath $globalLogFile -Append
         
@@ -109,7 +109,7 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
             # get restored item count (deferred)
             # $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
 
-            $row = [PSCustomObject]@{
+            [PSCustomObject]@{
                 cvDate = $cvDate
                 clientName = $clientName
                 backupsetName = $backupsetName
