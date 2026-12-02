@@ -98,7 +98,7 @@ $restoreJobs = Import-Csv -Path $restoreJobCsv
 # Get status of restore jobs
 $restoreJobStatus = foreach ($job in $restoreJobs) {
 
-    Write-Host "Getting job status of job $($job.jobId) for $($job.$backupsetName) on $($job.$clientName) for date range starting $($job.$cvDate)" | Tee-Object -FilePath $globalLogFile
+    Write-Host "Getting job status of job $($job.jobId) for $($job.backupsetName) on $($job.clientName) for date range starting $($job.cvDate)" | Tee-Object -FilePath $globalLogFile
     [xml] $jobStatus = try {
         qlist job -j $job.jobId -co iosprdc -format xml | Tee-Object -FilePath $globalLogFile -Append
         
@@ -109,27 +109,26 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
             # $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$_.Start_Date -ge $backupStartDate -and $_.Start_Time -ge $backupStartTime -and $_.End_Date -le $backupEndDate -and $_.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
             # get restored item count (deferred)
             # $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
-
-            [PSCustomObject]@{
-                cvDate = $job.$cvDate
-                clientName = $job.$clientName
-                backupsetName = $job.$backupsetName
-                jobId = $job.$jobId
-                status = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.jobStatus
-                completePercentage = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.completePercentage
-                failureReason = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.failureReasons.eventMsg
-                # backupProtctedCount = $jhc
-                # restoredFileCount = $jrc
-                rubrikBackup = $null
-            }
-
-        }
+        } 
     } catch {
         write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
-    }   
+    } 
+    [PSCustomObject]@{
+        cvDate = $job.$cvDate
+        clientName = $job.$clientName
+        backupsetName = $job.$backupsetName
+        jobId = $job.$jobId
+        status = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.jobStatus
+        completePercentage = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.completePercentage
+        failureReason = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.failureReasons.eventMsg
+        # backupProtctedCount = $jhc
+        # restoredFileCount = $jrc
+        rubrikBackup = $null
+    }
 
 }
-$restoreJobStatus | ConvertTo-Csv -NoTypeInformation | ForEach-Object { $_ -replace '"', '' } | Out-File -FilePath $restoreJobStatusCsv -Encoding utf8 -Append
+
+$restoreJobStatus | ConvertTo-Csv -NoTypeInformation | ForEach-Object { $_ -replace '"', '' } | Out-File -FilePath $restoreJobStatusCsv -Encoding utf8 -Append | Tee-Object -FilePath $globalLogFile
 
 # Logout from Commvault
 try{
@@ -143,10 +142,10 @@ catch {
 }
 
 # Create destination log directory if needed
-New-Item -Path $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -ItemType Directory -Force| Tee-Object -FilePath $globalLogFile
+New-Item -Path $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -ItemType Directory -Force | Tee-Object -FilePath $globalLogFile
 
 # Copy all xml and log files to Restore Target location
-Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -Force| Tee-Object -FilePath $globalLogFile
+Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -Force | Tee-Object -FilePath $globalLogFile
 
 # Throw any errors
 If ($errors) {
