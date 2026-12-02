@@ -1,6 +1,9 @@
 param (
+    [Parameter(Mandatory)]
     [string] $XmlFilePath,
+    [Parameter(Mandatory)]
     [PScredential] $CvCred,
+    [Parameter(Mandatory)]
     [string] $CvServer,
     [string] $RestorePath = "T:\Commvault"
 )
