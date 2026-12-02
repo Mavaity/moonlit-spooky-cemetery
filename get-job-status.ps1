@@ -1,17 +1,19 @@
 param (
     [string] $XmlFilePath,
     [PScredential] $CvCred,
-    [string] $CvServer
+    [string] $CvServer,
+    [string] $RestorePath = "T:\Commvault"
 )
 
 #get full path
 $fullXmlFilePath = Resolve-Path $XmlFilePath
 
+#get only dir name
+$leafXmlFilePath = Split-Path -Path $XmlFilePath -Leaf
 
 #Initialize Global Log File
 $globalLogFile = Join-Path -Path $fullXmlFilePath -ChildPath "$(Split-Path $fullXmlFilePath -Leaf)-status-log.txt"
 $null = New-Item -Path $globalLogFile -ItemType File -Force
-
 
 Write-Host "Processing files in: $fullXmlFilePath" | Tee-Object -FilePath $globalLogFile -Append
 Write-Host "Log file is: $globalLogFile" | Tee-Object -FilePath $globalLogFile -Append
@@ -25,29 +27,40 @@ $null | Set-Content -Path $restoreJobStatusCsv -Encoding UTF8
 $restoreJobCsv = Join-Path -Path $fullXmlFilePath -ChildPath "restore-jobs.csv"
 Write-Host "Restore Job CSV is: $restoreJobCsv" | Tee-Object -FilePath $globalLogFile -Append
 
+# Removed attempt to count backed up and restored files
 # Get XML Files in $fullXmlFilePath
-$files = Get-ChildItem -Path $fullXmlFilePath -Filter *.xml -File -Recurse
-Write-Host "XML File Path: $fullXmlFilePath" | Tee-Object -FilePath $globalLogFile -Append
+# $files = Get-ChildItem -Path $fullXmlFilePath -Filter *.xml -File -Recurse
+# Write-Host "XML File Path: $fullXmlFilePath" | Tee-Object -FilePath $globalLogFile -Append
 
-# Get backup start and end times from XML
-foreach ($file in $files) {
+# # Get backup start and end times from XML
+# foreach ($file in $files) {
 
-    # Load the XML file
-    [xml] $xml = Get-Content -Path $file.fullname
+#     # Load the XML file
+#     [xml] $xml = Get-Content -Path $file.fullname
 
-    # Extract dates and times
-    [string] $backupStartString = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
-    $backupStart = [datetime]::ParseExact($backupStartString, $cvDateformat, $null)
-    $backupStartDate = ([datetime] $backupStart).ToString("MM-dd-yy")
-    $backupStartTime = ([datetime] $backupStart).ToString("HH:mm:ss")
-    $backupEndString = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.toTimeValue
-    $backupEnd = [datetime]::ParseExact($backupEndString, $cvDateformat, $null)
-    $backupEndDate = ([datetime] $backupEnd).ToString("MM-dd-yy")
-    $backupEndTime = ([datetime] $backupEnd).ToString("HH:mm:ss")
+#     # Extract dates and times
+#     $cvDateformat = "yyyy-MM-dd HH:mm:ss"
+#     $backupStartString = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.fromTimeValue
+#     Write-Host $backupStartString
+#     $backupStart = [datetime]::ParseExact($backupStartString, $cvDateformat, $null)
+#     Write-Host $backupStart
+#     $backupStartDate = ([datetime] $backupStart).ToString("MM/dd/yy")
+#     Write-Host $backupStartDate
+#     $backupStartTime = ([datetime] $backupStart).ToString("HH:mm:ss")
+#     Write-Host $backupStartTime
+#     $backupEndString = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.browseOption.timeRange.toTimeValue
+#     Write-Host $backupEndString
+#     $backupEnd = [datetime]::ParseExact($backupEndString, $cvDateformat, $null)
+#     Write-Host $backupEnd
+#     $backupEndDate = ([datetime] $backupEnd).ToString("MM/dd/yy")
+#     Write-Host $backupEndDate
+#     $backupEndTime = ([datetime] $backupEnd).ToString("HH:mm:ss")
+#     Write-Host $backupEndTime
 
-    # Get the restore Destination Path
-    $restorePath = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.destination.destPath
-}
+#     # Get the restore Destination Path
+#     $restorePath = $xml.TMMsg_CreateTaskReq.taskInfo.subTasks.options.restoreOptions.destination.destPath
+#     Write-Host $restorePath
+# }
 
 # Set Commvault Path
 if (!$env:GALAXY_BASE) {
@@ -89,9 +102,9 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
             $errors = $errors -join "`n"
         } else {
             # Get sum of Protected Objects from backup period, might not be correct math
-            $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$_.Start_Date -ge $backupStartDate -and $_.Start_Time -ge $backupStartTime -and $_.End_Date -le $backupEndDate -and $_.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
-            # get restored item count
-            $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
+            # $jhc = $jobHistory.ExecScriptOutput.FieldValue | Where-Object {$_.Start_Date -ge $backupStartDate -and $_.Start_Time -ge $backupStartTime -and $_.End_Date -le $backupEndDate -and $_.End_Time -le $backupEndTime} | Measure-Object -Property protected_objects -sum -max
+            # get restored item count (deferred)
+            # $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
 
             $row = [PSCustomObject]@{
                 cvDate = $cvDate
@@ -101,8 +114,8 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
                 status = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.jobStatus
                 completePercentage = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.completePercentage
                 failureReason = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.failureReasons.eventMsg
-                backupProtctedCount = $jhc
-                restoredFileCount = $jrc
+                # backupProtctedCount = $jhc
+                # restoredFileCount = $jrc
                 rubrikBackup = $null
             }
 
@@ -126,7 +139,7 @@ catch {
 }
 
 # Copy all xml and log files to Restore Target location
-Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $restorePath -ChildPath $backupStartDate.ToString().Replace("/","-")) -Force
+Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -Force
 
 # Throw any errors
 If ($errors) {
