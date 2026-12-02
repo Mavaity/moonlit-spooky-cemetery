@@ -114,10 +114,10 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
         write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
     } 
     [PSCustomObject]@{
-        cvDate = $job.$cvDate
-        clientName = $job.$clientName
-        backupsetName = $job.$backupsetName
-        jobId = $job.$jobId
+        cvDate = $job.cvDate
+        clientName = $job.clientName
+        backupsetName = $job.backupsetName
+        jobId = $job.jobId
         status = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.jobStatus
         completePercentage = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.completePercentage
         failureReason = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.failureReasons.eventMsg
