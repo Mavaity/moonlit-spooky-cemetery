@@ -97,7 +97,7 @@ $restoreJobs = Import-Csv -Path $restoreJobCsv
 # Get status of restore jobs
 $restoreJobStatus = foreach ($job in $restoreJobs) {
 
-    Write-Host "Getting job status of job $($job.jobId)" | Tee-Object -FilePath $globalLogFile
+    Write-Host "Getting job status of job $($job.jobId) for $($job.$backupsetName) on $($job.$clientName) for date range starting $($job.$cvDate)" | Tee-Object -FilePath $globalLogFile
     [xml] $jobStatus = try {
         qlist job -j $job.jobId -co iosprdc -format xml | Tee-Object -FilePath $globalLogFile -Append
         
@@ -110,10 +110,10 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
             # $jrc = (Get-ChildItem "C:\Program Files\Commvault\ContentStore\iDataAgent\JobResults\CV_JobResults\2\0\$jobID" | Where-Object {$_.Extension -eq ''}| Get-Content | Measure-Object -Line).Lines
 
             [PSCustomObject]@{
-                cvDate = $cvDate
-                clientName = $clientName
-                backupsetName = $backupsetName
-                jobId = $jobId
+                cvDate = $job.$cvDate
+                clientName = $job.$clientName
+                backupsetName = $job.$backupsetName
+                jobId = $job.$jobId
                 status = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.jobStatus
                 completePercentage = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.completePercentage
                 failureReason = $jobStatus.GalaxyUtilities_QgetJobsRespMsg.jobs.failureReasons.eventMsg
