@@ -74,12 +74,13 @@ $env:Path += ";$env.GALAXY_BASE"
 # Log into Commvault Server
 try {
     & qlogin.exe -csn $CvServer -u $CvCred.UserName -clp $CvCred.GetNetworkCredential().Password | Tee-Object -FilePath $globalLogFile -Append
-if ($lastexitcode -ne 0) {        
-        $errors = $errors -join "`n"
+    if ($lastexitcode -ne 0) {        
+            $errors = $errors -join "`n"
     }
 }
 catch {
     write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
+    throw "User Login Failed"
 }
 
 # Export Job Info
@@ -141,11 +142,14 @@ catch {
     write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
 }
 
+# Create destination log directory if needed
+New-Item -Path $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -ItemType Directory -Force| Tee-Object -FilePath $globalLogFile
+
 # Copy all xml and log files to Restore Target location
-Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -Force
+Get-ChildItem $fullXmlFilePath -Depth 1 | Copy-Item -Destination $(Join-Path -Path $RestorePath -ChildPath "Commvault-$leafXmlFilePath-restore") -Force| Tee-Object -FilePath $globalLogFile
 
 # Throw any errors
 If ($errors) {
-    Write-Host "The session included the following errors:`n"
+    Write-Host "The session included the following errors:`n"| Tee-Object -FilePath $globalLogFile
     throw "$errors `n"
 }
