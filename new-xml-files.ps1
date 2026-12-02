@@ -2,14 +2,20 @@ param (
     [string] $BackupsetName,
     [string] $SourceClientName,
     [string] $BackupsetFile,
+    [Parameter(Mandatory)]
     [datetime] $StartDatetime,
+    [Parameter(Mandatory)]
     [datetime] $EndDatetime,
+    [Parameter(Mandatory)]
     [string] $DestinationClientName,
+    [Parameter(Mandatory)]
     [string] $DestinationPath,
+    [Parameter(Mandatory)]
     [int] $Interval,
+    [Parameter(Mandatory)]
     [string] $IntervalUnit,
     [string] $AppName = "File System",
-    [bool] $DateFolder = $true
+    [bool] $DateSubFolder = $true
 )
 
 function new-xml-files {
@@ -43,7 +49,7 @@ function new-xml-files {
         [string] $stringBatchStartDatetime = $batchStartDatetime.ToString("yyyy-MM-dd hh:mm:ss")
         [string] $stringBatchEndDatetime = $batchEndDatetime.ToString("yyyy-MM-dd hh:mm:ss")
         [string] $subDir = Join-Path -Path $PWD -ChildPath $stringBatchStartDate
-        if ($DateFolder -eq $true) {
+        if ($DateSubFolder -eq $true) {
             [string] $fullDestinationPath = Join-Path -Path $DestinationPath -ChildPath "$stringBatchStartDate\$SourceClientName.$BackupsetName"
         } else {
             [string] $fullDestinationPath = Join-Path -Path $DestinationPath -ChildPath "$SourceClientName.$BackupsetName"

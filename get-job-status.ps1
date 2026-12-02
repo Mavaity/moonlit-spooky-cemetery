@@ -98,7 +98,7 @@ $restoreJobs = Import-Csv -Path $restoreJobCsv
 # Get status of restore jobs
 $restoreJobStatus = foreach ($job in $restoreJobs) {
 
-    Write-Host "Getting job status of job $($job.jobId) for $($job.backupsetName) on $($job.clientName) for date range starting $($job.cvDate)" | Tee-Object -FilePath $globalLogFile
+    Write-Host "Getting job status of job $($job.jobId) for $($job.backupsetName) on $($job.clientName) for date range starting $leafXmlFilePath" | Tee-Object -FilePath $globalLogFile
     [xml] $jobStatus = try {
         qlist job -j $job.jobId -co iosprdc -format xml | Tee-Object -FilePath $globalLogFile -Append
         
@@ -114,7 +114,7 @@ $restoreJobStatus = foreach ($job in $restoreJobs) {
         write-error "$_" | Tee-Object -FilePath $globalLogFile -Append
     } 
     [PSCustomObject]@{
-        cvDate = $job.cvDate
+        cvDate = $leafXmlFilePath
         clientName = $job.clientName
         backupsetName = $job.backupsetName
         jobId = $job.jobId
